@@ -8,7 +8,7 @@
 <https://repolex.ai/ontology/pan> a owl:Ontology ;
     rdfs:label "Pan media store ontology" ;
     rdfs:comment "Identity, location, timing and model-derived enrichment facts Pan records for stored media." ;
-    owl:versionInfo "0.4.19" .
+    owl:versionInfo "0.4.25" .
 
 pan:Node a owl:Class ;
     rdfs:subClassOf subtexture:Thing , git-lex:Thing ;
@@ -34,12 +34,29 @@ pan:mediaRoot a owl:DatatypeProperty ;
 pan:Media a owl:Class ;
     rdfs:subClassOf pan:Node ;
     rdfs:label "Media" ;
-    rdfs:comment "A stored media object. Pan's facts and the producer's copia block ride in its XMP; everything it arrived with is kept. IRI <pan/Image/id>." .
+    rdfs:comment "A stored media object. Pan's facts and the producer's copia block ride in its XMP; everything it arrived with is kept. IRI <pan/Image/id> or <pan/Video/id>." .
 
 pan:Image a owl:Class ;
     rdfs:subClassOf pan:Media ;
     rdfs:label "Image" ;
     rdfs:comment "Media whose bytes are a raster image. Region and pose enrichment are facts about pixels and are declared on Image, not Media." .
+
+pan:Video a owl:Class ;
+    rdfs:subClassOf pan:Media ;
+    rdfs:label "Video" ;
+    rdfs:comment "Media whose bytes are a moving picture (MP4 or MOV), with or without sound: a clip, or a film stitched from clips. IRI <pan/Video/id>." .
+
+pan:duration a owl:DatatypeProperty ;
+    rdfs:label "duration" ;
+    rdfs:comment "Running time in seconds, as the file says. pand reads it; never send it." ;
+    rdfs:domain pan:Video ;
+    rdfs:range xsd:decimal .
+
+pan:frameRate a owl:DatatypeProperty ;
+    rdfs:label "frame rate" ;
+    rdfs:comment "Frames per second, as the file says. pand reads it; never send it." ;
+    rdfs:domain pan:Video ;
+    rdfs:range xsd:decimal .
 
 pan:mediaPath a owl:DatatypeProperty ;
     rdfs:label "media path" ;
@@ -70,6 +87,18 @@ pan:renderRequestInformation a owl:DatatypeProperty ;
     rdfs:comment "The generation request the file arrived carrying, verbatim: prompt, sampler, seed, checkpoint and the rest as the generator wrote them. One string; do not parse it into the graph." ;
     rdfs:domain pan:Media ;
     rdfs:range xsd:string .
+
+pan:renderPrompt a owl:DatatypeProperty ;
+    rdfs:label "render prompt" ;
+    rdfs:comment "The prompt that asked for this media, as the person or agent gave it to the generator. One value; overwrite it, do not repeat the key. Not the generator's own request record: that is pan:renderRequestInformation." ;
+    rdfs:domain pan:Media ;
+    rdfs:range xsd:string .
+
+pan:renderRequestDate a owl:DatatypeProperty ;
+    rdfs:label "render request date" ;
+    rdfs:comment "When the render of this media was asked for, RFC3339 with a zone. One value; overwrite it, do not repeat the key. Not when the file was made (pan:mediaCreatedDate) and not when it reached Pan (pan:createdDate)." ;
+    rdfs:domain pan:Media ;
+    rdfs:range xsd:dateTime .
 
 pan:enrichmentCompleteDate a owl:DatatypeProperty ;
     rdfs:label "enrichment complete date" ;
@@ -199,6 +228,12 @@ pan:createdDate a owl:DatatypeProperty ;
     rdfs:domain pan:Node ;
     rdfs:range xsd:dateTime .
 
+pan:updatedDate a owl:DatatypeProperty ;
+    rdfs:label "updated date" ;
+    rdfs:comment "When this record's own file was last written, RFC3339 system local time. pand writes it on every write of the file; never send it." ;
+    rdfs:domain pan:Node ;
+    rdfs:range xsd:dateTime .
+
 pan:mediaCreatedDate a owl:DatatypeProperty ;
     rdfs:label "media created date" ;
     rdfs:comment "When the media was made, as its own metadata says: a render time, a capture time. RFC3339 system local time. Absent when the file carries no such date." ;
@@ -293,7 +328,7 @@ pan:ImageSet a owl:Class ;
 pan:VideoSet a owl:Class ;
     rdfs:subClassOf pan:MediaSet ;
     rdfs:label "VideoSet" ;
-    rdfs:comment "Stub: an unordered set of Pan media holding only video; not yet implemented — no pan:Video media class exists yet and nothing writes one." .
+    rdfs:comment "An unordered set of Pan media holding only pan:Video. Nothing writes one yet. Do not put an ordering on it." .
 
 pan:AudioSet a owl:Class ;
     rdfs:subClassOf pan:MediaSet ;
@@ -381,6 +416,11 @@ pan:Depth a owl:Class ;
     rdfs:label "Depth" ;
     rdfs:comment "One monocular depth estimate: a normalized depth map for the whole image, with the range it was normalized from." .
 
+pan:Face a owl:Class ;
+    rdfs:subClassOf pan:Node ;
+    rdfs:label "Face" ;
+    rdfs:comment "One detected face: its box, five landmarks, head orientation, confidence and identity vector. Not a person; nothing here says whose." .
+
 pan:regionData a owl:ObjectProperty ;
     rdfs:label "region data" ;
     rdfs:comment "Reference to a segmentation output file holding this image's regions." ;
@@ -394,6 +434,11 @@ pan:poseData a owl:ObjectProperty ;
 pan:depthData a owl:ObjectProperty ;
     rdfs:label "depth data" ;
     rdfs:comment "Reference to a depth-estimation output file holding this image's depth map." ;
+    rdfs:domain pan:Image ; rdfs:range pan:Enrichment .
+
+pan:faceData a owl:ObjectProperty ;
+    rdfs:label "face data" ;
+    rdfs:comment "Reference to a face-detection output file holding this image's faces; a run that found none still writes one." ;
     rdfs:domain pan:Image ; rdfs:range pan:Enrichment .
 
 pan:captionData a owl:ObjectProperty ;
@@ -492,12 +537,12 @@ pan:polygon a owl:DatatypeProperty ;
 pan:bbox a owl:DatatypeProperty ;
     rdfs:label "bounding box" ;
     rdfs:comment "'x1,y1,x2,y2' in pixel coordinates." ;
-    rdfs:domain pan:Region ; rdfs:range xsd:string .
+    rdfs:domain pan:Node ; rdfs:range xsd:string .
 
 pan:score a owl:DatatypeProperty ;
     rdfs:label "score" ;
     rdfs:comment "Model confidence, 0..1." ;
-    rdfs:domain pan:Region ; rdfs:range xsd:decimal .
+    rdfs:domain pan:Node ; rdfs:range xsd:decimal .
 
 pan:maskPath a owl:DatatypeProperty ;
     rdfs:label "mask path" ;
@@ -521,13 +566,13 @@ pan:text a owl:DatatypeProperty ;
 
 pan:dim a owl:DatatypeProperty ;
     rdfs:label "dimension" ;
-    rdfs:comment "Length of the embedding vector." ;
-    rdfs:domain pan:Embedding ; rdfs:range xsd:integer .
+    rdfs:comment "Length of the vector." ;
+    rdfs:domain pan:Node ; rdfs:range xsd:integer .
 
 pan:vectorPath a owl:DatatypeProperty ;
     rdfs:label "vector path" ;
     rdfs:comment "Path to the .npy vector file, relative to pan:mediaRoot. The searchable copy lives in the index; this file is the rebuildable source." ;
-    rdfs:domain pan:Embedding ; rdfs:range xsd:string .
+    rdfs:domain pan:Node ; rdfs:range xsd:string .
 
 pan:depthMapPath a owl:DatatypeProperty ;
     rdfs:label "depth map path" ;
@@ -544,6 +589,16 @@ pan:depthMax a owl:DatatypeProperty ;
     rdfs:comment "Upper bound of raw model depth the map was normalized from. Needed to compare maps." ;
     rdfs:domain pan:Depth ; rdfs:range xsd:decimal .
 
+pan:landmarks a owl:DatatypeProperty ;
+    rdfs:label "landmarks" ;
+    rdfs:comment "'x,y;…' five points in pixel coordinates, in the model's order: left eye, right eye, nose, mouth left, mouth right." ;
+    rdfs:domain pan:Face ; rdfs:range xsd:string .
+
+pan:headPose a owl:DatatypeProperty ;
+    rdfs:label "head pose" ;
+    rdfs:comment "'pitch,yaw,roll' in degrees, as the model reported them." ;
+    rdfs:domain pan:Face ; rdfs:range xsd:string .
+
 pan:Node rdfs:subClassOf
     [ a owl:Restriction ; owl:onProperty pan:id ; owl:cardinality 1 ] .
 
@@ -559,12 +614,15 @@ pan:Media rdfs:subClassOf
     [ a owl:Restriction ; owl:onProperty pan:createdDate ; owl:cardinality 1 ] ,
     [ a owl:Restriction ; owl:onProperty pan:mediaCreatedDate ; owl:maxCardinality 1 ] ,
     [ a owl:Restriction ; owl:onProperty pan:enrichmentCompleteDate ; owl:maxCardinality 1 ] ,
+    [ a owl:Restriction ; owl:onProperty pan:updatedDate ; owl:maxCardinality 1 ] ,
     [ a owl:Restriction ; owl:onProperty pan:width      ; owl:maxCardinality 1 ] ,
     [ a owl:Restriction ; owl:onProperty pan:height     ; owl:maxCardinality 1 ] ,
     [ a owl:Restriction ; owl:onProperty pan:thumbnail  ; owl:maxCardinality 1 ] ,
     [ a owl:Restriction ; owl:onProperty pan:modelPromptPath ; owl:maxCardinality 1 ] ,
     [ a owl:Restriction ; owl:onProperty pan:imageSha256Hash ; owl:maxCardinality 1 ] ,
     [ a owl:Restriction ; owl:onProperty pan:renderRequestInformation ; owl:maxCardinality 1 ] ,
+    [ a owl:Restriction ; owl:onProperty pan:renderPrompt ; owl:maxCardinality 1 ] ,
+    [ a owl:Restriction ; owl:onProperty pan:renderRequestDate ; owl:maxCardinality 1 ] ,
     [ a owl:Restriction ; owl:onProperty pan:imageTechnicalScore ; owl:maxCardinality 1 ] ,
     [ a owl:Restriction ; owl:onProperty pan:imageTechnicalCritique ; owl:maxCardinality 1 ] ,
     [ a owl:Restriction ; owl:onProperty pan:imageAestheticScore ; owl:maxCardinality 1 ] ,
@@ -575,9 +633,14 @@ pan:Media rdfs:subClassOf
     [ a owl:Restriction ; owl:onProperty pan:isPicked   ; owl:maxCardinality 1 ] ,
     [ a owl:Restriction ; owl:onProperty pan:isRejected ; owl:maxCardinality 1 ] .
 
+pan:Video rdfs:subClassOf
+    [ a owl:Restriction ; owl:onProperty pan:duration  ; owl:maxCardinality 1 ] ,
+    [ a owl:Restriction ; owl:onProperty pan:frameRate ; owl:maxCardinality 1 ] .
+
 pan:MediaSet rdfs:subClassOf
     [ a owl:Restriction ; owl:onProperty pan:id ; owl:cardinality 1 ] ,
     [ a owl:Restriction ; owl:onProperty pan:createdDate ; owl:cardinality 1 ] ,
+    [ a owl:Restriction ; owl:onProperty pan:updatedDate ; owl:maxCardinality 1 ] ,
     [ a owl:Restriction ; owl:onProperty pan:description ; owl:maxCardinality 1 ] .
 
 pan:Instance rdfs:subClassOf
@@ -649,3 +712,14 @@ pan:Depth rdfs:subClassOf
     [ a owl:Restriction ; owl:onProperty pan:depthMax     ; owl:cardinality 1 ] ,
     [ a owl:Restriction ; owl:onProperty pan:width        ; owl:maxCardinality 1 ] ,
     [ a owl:Restriction ; owl:onProperty pan:height       ; owl:maxCardinality 1 ] .
+
+pan:Face rdfs:subClassOf
+    [ a owl:Restriction ; owl:onProperty pan:id ; owl:cardinality 1 ] ,
+    [ a owl:Restriction ; owl:onProperty pan:model        ; owl:cardinality 1 ] ,
+    [ a owl:Restriction ; owl:onProperty pan:producedDate ; owl:cardinality 1 ] ,
+    [ a owl:Restriction ; owl:onProperty pan:bbox         ; owl:cardinality 1 ] ,
+    [ a owl:Restriction ; owl:onProperty pan:score        ; owl:cardinality 1 ] ,
+    [ a owl:Restriction ; owl:onProperty pan:landmarks    ; owl:cardinality 1 ] ,
+    [ a owl:Restriction ; owl:onProperty pan:headPose     ; owl:maxCardinality 1 ] ,
+    [ a owl:Restriction ; owl:onProperty pan:vectorPath   ; owl:cardinality 1 ] ,
+    [ a owl:Restriction ; owl:onProperty pan:dim          ; owl:cardinality 1 ] .
